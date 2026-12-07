@@ -23,14 +23,56 @@ PLAYER_SIZE = (90, 130)
 ITEM_SIZE = (40, 40)
 BASKET_SIZE = (90, 30)
 BASKET_OFFSET_Y = 55
+PORTRAIT_BOX = (164, 149)       # portraits on the menu are shrunk to fit inside this box
+
+missing_images = []             # file names the game could not find (printed once at startup)
 
 
-def load_image(filename, size):
+def find_file(filename):
+    """Find a file in the images folder. Capital letters don't matter,
+    so Paishi.png and paishi.png both work."""
     path = os.path.join(IMAGE_FOLDER, filename)
+
     if os.path.exists(path):
-        image = pygame.image.load(path).convert_alpha()
-        return pygame.transform.scale(image, size)
+        return path
+
+    if os.path.isdir(IMAGE_FOLDER):
+        for name in os.listdir(IMAGE_FOLDER):
+            if name.lower() == filename.lower():
+                return os.path.join(IMAGE_FOLDER, name)
+
     return None
+
+
+def load_image(filename, size, optional=False):
+    """Load a picture and resize it. Returns None if the file isn't there."""
+    path = find_file(filename)
+
+    if path is None:
+        if not optional:
+            missing_images.append(filename)
+        return None
+
+    image = pygame.image.load(path).convert_alpha()
+    return pygame.transform.scale(image, size)
+
+
+def load_image_fit(filename, box):
+    """Load a picture and shrink it to fit inside a box WITHOUT stretching it."""
+    path = find_file(filename)
+
+    if path is None:
+        missing_images.append(filename)
+        return None
+
+    image = pygame.image.load(path).convert_alpha()
+    width, height = image.get_size()
+    factor = min(box[0] / width, box[1] / height)
+
+    return pygame.transform.smoothscale(
+        image,
+        (max(1, int(width * factor)), max(1, int(height * factor)))
+    )
 
 
 def heart_points(cx, cy, radius, rng=None, steps=48):
@@ -332,31 +374,39 @@ CHARACTERS = [
         "color": (255, 150, 200),
         "theme": "pink",
         "bg_file": "bg1.png",
+        "portrait_file": "paishi.png",          # picture on the character select menu
         "stand_file": "Paishi_stand.png",
-        "walk_file": "Paishi_run.png",
+        "run_file": "Paishi_run.png",
         "item_files": [
             "Paishi_item1.png",
             "Paishi_item2.png",
             "Paishi_item3.png"
         ],
+        "item_colors": [(255, 0, 0), (255, 165, 0), (0, 200, 0)],   # used if no item pictures
     },
     {
         "name": "Kokichi Oma",
         "color": (170, 120, 255),
         "theme": "black",
         "bg_file": "bg2.png",
+        "portrait_file": "kokichi.png",         # picture on the character select menu
         "stand_file": "Kokichi_stand.png",
-        "walk_file": "Kokcihi_run.png",
+        "run_file": "Kokichi_run.png",
         "item_files": [
             "Kokichi_item1.png",
             "Kokichi_item2.png",
             "Kokichi_item3.png"
         ],
+        "item_colors": [(255, 255, 0), (200, 100, 255), (0, 255, 255)],
     }
 ]
 
 
 for character in CHARACTERS:
+    character["portrait_img"] = load_image_fit(
+        character["portrait_file"], PORTRAIT_BOX
+    )
+
     character["stand_img"] = load_image(
         character["stand_file"], PLAYER_SIZE
     )
@@ -366,7 +416,7 @@ for character in CHARACTERS:
     )
 
     custom_bg = load_image(
-        character["bg_file"], (WIDTH, HEIGHT)
+        character["bg_file"], (WIDTH, HEIGHT), optional=True
     )
 
     if custom_bg is not None:
@@ -389,7 +439,19 @@ for character in CHARACTERS:
         if img is not None:
             character["item_imgs"].append(img)
 
-bad_img = load_image("negative_item.png", ITEM_SIZE)
+bad_img = load_image("negative_item.png", ITEM_SIZE, optional=True)
+
+# Optional mascot: save a drawing as images/mascot.png to show it in the corner.
+MASCOT_SIZE = (130, 130)
+MASCOT_POS = (WIDTH - 150, 40)
+mascot_img = load_image("mascot.png", MASCOT_SIZE, optional=True)
+
+if len(missing_images) > 0:
+    print("These pictures were not found in the images folder")
+    print("(placeholders will be used instead):")
+
+    for name in missing_images:
+        print("  -", name)
 
 
 GAMEOVER_BACKDROP = make_gradient(
@@ -689,6 +751,73 @@ def draw_player():
 
         screen.blit(picture, rect)
 
+    else:
+        # No picture found: draw a simple placeholder character with a basket
+        pygame.draw.rect(
+            screen,
+            character["color"],
+            (player_x - 20, GROUND_Y - 80, 40, 80)
+        )
+
+        pygame.draw.circle(
+            screen,
+            character["color"],
+            (player_x, GROUND_Y - 95),
+            20
+        )
+
+        basket = get_basket()
+        pygame.draw.rect(screen, (139, 90, 43), basket)
+        pygame.draw.rect(screen, (90, 55, 20), basket, 3)
+
+
+def draw_item(item):
+    """Draw one falling item (your picture if it has one)."""
+    if item["image"] is not None:
+        screen.blit(item["image"], item["rect"])
+
+    elif item["bad"]:
+        draw_bomb(item["rect"])
+
+    else:
+        pygame.draw.ellipse(screen, item["color"], item["rect"])
+
+
+def draw_bomb(rect):
+    """The bad item when there is no negative_item.png: a dark bomb with an X."""
+    cx, cy = rect.center
+
+    pygame.draw.line(
+        screen, (200, 170, 120),
+        (cx + 6, rect.top + 6), (cx + 12, rect.top - 4), 3
+    )
+
+    pygame.draw.circle(
+        screen, (255, 220, 80),
+        (cx + 13, rect.top - 5), 4
+    )
+
+    pygame.draw.circle(
+        screen, (30, 20, 38),
+        rect.center, rect.width // 2
+    )
+
+    pygame.draw.circle(
+        screen, (255, 50, 120),
+        rect.center, rect.width // 2, 3
+    )
+
+    pygame.draw.line(
+        screen, (255, 255, 255),
+        (cx - 8, cy - 8), (cx + 8, cy + 8), 3
+    )
+
+    pygame.draw.line(
+        screen, (255, 255, 255),
+        (cx + 8, cy - 8), (cx - 8, cy + 8), 3
+    )
+
+
 def draw_hearts():
     lives = MAX_MISSES - misses
 
@@ -762,14 +891,20 @@ def draw_text_shadow(text, x, y):
 
 
 def draw_select_preview(index, center_x, center_y=400):
-    """Show a custom portrait, or a cute placeholder if none is installed."""
+    """Show the character's portrait (paishi.png / kokichi.png).
+    If that file is missing, use the standing picture, then a placeholder."""
     character = CHARACTERS[index]
 
-    if character["stand_img"] is not None:
-        rect = character["stand_img"].get_rect(
+    picture = character["portrait_img"]
+
+    if picture is None:
+        picture = character["stand_img"]
+
+    if picture is not None:
+        rect = picture.get_rect(
             center=(center_x, center_y)
         )
-        screen.blit(character["stand_img"], rect)
+        screen.blit(picture, rect)
 
     else:
         # Placeholder portrait: replace it by adding the matching PNG file.
@@ -1191,7 +1326,6 @@ while True:
 
     elif state == "play":
 
-   
         keys = pygame.key.get_pressed()
         moving = False
 
@@ -1210,7 +1344,7 @@ while True:
         else:
             walk_timer = 0
 
-     
+
         half = PLAYER_SIZE[0] // 2
 
         if player_x < half:
@@ -1253,7 +1387,8 @@ while True:
 
             items.append(new_item)
 
-        
+
+        basket = get_basket()
 
         for item in items[:]:
             item["rect"].y += fall_speed
@@ -1320,4 +1455,3 @@ while True:
 
     pygame.display.flip()
     clock.tick(60)
-    
