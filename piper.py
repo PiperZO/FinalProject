@@ -13,14 +13,10 @@ screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("Supremedoll Falling Items")
 clock = pygame.time.Clock()
 
-font = pygame.font.SysFont("comicsansms", 36, bold=True)
-big_font = pygame.font.SysFont("comicsansms", 72, bold=True)
-
-
 IMAGE_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "images")
 
-PLAYER_SIZE = (90, 130)
-ITEM_SIZE = (40, 40)
+PLAYER_SIZE = (90, 130)     # the character is scaled to this HEIGHT; the width follows the drawing
+ITEM_SIZE = (60, 60)        # falling items are shrunk to FIT inside this box (not stretched)
 BASKET_SIZE = (90, 30)
 BASKET_OFFSET_Y = 55
 PORTRAIT_BOX = (164, 149)       # portraits on the menu are shrunk to fit inside this box
@@ -44,6 +40,25 @@ def find_file(filename):
     return None
 
 
+FONT_SCALE = 1.3     # pygame's built-in font looks smaller than most fonts, so sizes are boosted
+
+
+def make_font(size):
+    """Make a font. If you put a font file named font.ttf in the images folder,
+    the game uses it. Otherwise it uses pygame's built-in bold font, which looks
+    the same on every computer."""
+    custom = find_file("font.ttf")
+
+    if custom is not None:
+        return pygame.font.Font(custom, size)
+
+    return pygame.font.Font(None, int(size * FONT_SCALE))
+
+
+font = make_font(36)
+big_font = make_font(72)
+
+
 def load_image(filename, size, optional=False):
     """Load a picture and resize it. Returns None if the file isn't there."""
     path = find_file(filename)
@@ -57,12 +72,54 @@ def load_image(filename, size, optional=False):
     return pygame.transform.scale(image, size)
 
 
-def load_image_fit(filename, box):
-    """Load a picture and shrink it to fit inside a box WITHOUT stretching it."""
+def load_image_height(filename, height):
+    """Load a picture and scale it to a given height. The width follows
+    automatically so the drawing is never stretched."""
     path = find_file(filename)
 
     if path is None:
         missing_images.append(filename)
+        return None
+
+    image = pygame.image.load(path).convert_alpha()
+    width, original_height = image.get_size()
+    factor = height / original_height
+
+    return pygame.transform.smoothscale(
+        image,
+        (max(1, int(width * factor)), height)
+    )
+
+
+def load_image_cover(filename, size, optional=False):
+    """Load a background picture and scale it to FILL the screen without
+    stretching. Anything that sticks out is cropped from the middle."""
+    path = find_file(filename)
+
+    if path is None:
+        if not optional:
+            missing_images.append(filename)
+        return None
+
+    image = pygame.image.load(path).convert_alpha()
+    width, height = image.get_size()
+    factor = max(size[0] / width, size[1] / height)
+    new_size = (max(size[0], int(width * factor)), max(size[1], int(height * factor)))
+    image = pygame.transform.smoothscale(image, new_size)
+
+    left = (new_size[0] - size[0]) // 2
+    top = (new_size[1] - size[1]) // 2
+
+    return image.subsurface((left, top, size[0], size[1])).copy()
+
+
+def load_image_fit(filename, box, optional=False):
+    """Load a picture and shrink it to fit inside a box WITHOUT stretching it."""
+    path = find_file(filename)
+
+    if path is None:
+        if not optional:
+            missing_images.append(filename)
         return None
 
     image = pygame.image.load(path).convert_alpha()
@@ -407,15 +464,21 @@ for character in CHARACTERS:
         character["portrait_file"], PORTRAIT_BOX
     )
 
-    character["stand_img"] = load_image(
-        character["stand_file"], PLAYER_SIZE
+    character["stand_img"] = load_image_height(
+        character["stand_file"], PLAYER_SIZE[1]
     )
 
-    character["run_img"] = load_image(
-        character["run_file"], PLAYER_SIZE
+    character["run_img"] = load_image_height(
+        character["run_file"], PLAYER_SIZE[1]
     )
 
-    custom_bg = load_image(
+    # how wide the character really is (used to keep them on the screen)
+    if character["stand_img"] is not None:
+        character["player_w"] = character["stand_img"].get_width()
+    else:
+        character["player_w"] = PLAYER_SIZE[0]
+
+    custom_bg = load_image_cover(
         character["bg_file"], (WIDTH, HEIGHT), optional=True
     )
 
@@ -434,17 +497,17 @@ for character in CHARACTERS:
     character["item_imgs"] = []
 
     for filename in character["item_files"]:
-        img = load_image(filename, ITEM_SIZE)
+        img = load_image_fit(filename, ITEM_SIZE)
 
         if img is not None:
             character["item_imgs"].append(img)
 
-bad_img = load_image("negative_item.png", ITEM_SIZE, optional=True)
+bad_img = load_image_fit("negative_item.png", ITEM_SIZE, optional=True)
 
 # Optional mascot: save a drawing as images/mascot.png to show it in the corner.
 MASCOT_SIZE = (130, 130)
 MASCOT_POS = (WIDTH - 150, 40)
-mascot_img = load_image("mascot.png", MASCOT_SIZE, optional=True)
+mascot_img = load_image_fit("mascot.png", MASCOT_SIZE, optional=True)
 
 if len(missing_images) > 0:
     print("These pictures were not found in the images folder")
@@ -476,8 +539,8 @@ GAMEOVER_SPLATS = [
     (705, 470, 90, 25)
 ]
 
-title_font = pygame.font.SysFont("impact", 112, bold=True)
-small_font = pygame.font.SysFont("comicsansms", 40, bold=True)
+title_font = make_font(112)
+small_font = make_font(40)
 
 
 def make_title_card(text):
@@ -948,29 +1011,13 @@ MENU_WHITE = (250, 245, 250)
 MENU_GREY = (95, 82, 100)
 MENU_DARK_PINK = (105, 15, 55)
 
-menu_title_font = pygame.font.SysFont(
-    "impact",
-    64,
-    bold=True
-)
+menu_title_font = make_font(64)
 
-menu_label_font = pygame.font.SysFont(
-    "comicsansms",
-    25,
-    bold=True
-)
+menu_label_font = make_font(25)
 
-menu_small_font = pygame.font.SysFont(
-    "comicsansms",
-    18,
-    bold=True
-)
+menu_small_font = make_font(18)
 
-menu_tiny_font = pygame.font.SysFont(
-    "comicsansms",
-    14,
-    bold=True
-)
+menu_tiny_font = make_font(14)
 
 
 def draw_menu_text(text, text_font, color, center):
@@ -1108,7 +1155,7 @@ def draw_character_menu():
     )
 
     draw_menu_text(
-        "FALLING ITEMS  /  CHARACTER REGISTRATION",
+        "Paishi and Kokichi edition",
         menu_small_font,
         MENU_BLACK,
         (WIDTH // 2, 112)
@@ -1273,7 +1320,7 @@ def draw_character_menu():
     )
 
     draw_menu_text(
-        "HOPE  //  DESPAIR  //  YOUR STORY STARTS HERE",
+        "Catch the items before it's too late!",
         menu_small_font,
         MENU_WHITE,
         (WIDTH // 2, 555)
@@ -1345,7 +1392,7 @@ while True:
             walk_timer = 0
 
 
-        half = PLAYER_SIZE[0] // 2
+        half = CHARACTERS[chosen]["player_w"] // 2
 
         if player_x < half:
             player_x = half
@@ -1373,12 +1420,17 @@ while True:
                 image = None
                 color = random.choice(character["item_colors"])
 
+            if image is not None:
+                item_w, item_h = image.get_size()
+            else:
+                item_w, item_h = 40, 40
+
             new_item = {
                 "rect": pygame.Rect(
-                    random.randint(20, WIDTH - 60),
-                    -40,
-                    ITEM_SIZE[0],
-                    ITEM_SIZE[1]
+                    random.randint(20, WIDTH - item_w - 20),
+                    -item_h,
+                    item_w,
+                    item_h
                 ),
                 "image": image,
                 "color": color,
