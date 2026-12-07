@@ -25,8 +25,6 @@ missing_images = []             # file names the game could not find (printed on
 
 
 def find_file(filename):
-    """Find a file in the images folder. Capital letters don't matter,
-    so Paishi.png and paishi.png both work."""
     path = os.path.join(IMAGE_FOLDER, filename)
 
     if os.path.exists(path):
@@ -44,9 +42,6 @@ FONT_SCALE = 1.3     # pygame's built-in font looks smaller than most fonts, so 
 
 
 def make_font(size):
-    """Make a font. If you put a font file named font.ttf in the images folder,
-    the game uses it. Otherwise it uses pygame's built-in bold font, which looks
-    the same on every computer."""
     custom = find_file("font.ttf")
 
     if custom is not None:
@@ -60,7 +55,6 @@ big_font = make_font(72)
 
 
 def load_image(filename, size, optional=False):
-    """Load a picture and resize it. Returns None if the file isn't there."""
     path = find_file(filename)
 
     if path is None:
@@ -73,8 +67,6 @@ def load_image(filename, size, optional=False):
 
 
 def load_image_height(filename, height):
-    """Load a picture and scale it to a given height. The width follows
-    automatically so the drawing is never stretched."""
     path = find_file(filename)
 
     if path is None:
@@ -92,8 +84,6 @@ def load_image_height(filename, height):
 
 
 def load_image_cover(filename, size, optional=False):
-    """Load a background picture and scale it to FILL the screen without
-    stretching. Anything that sticks out is cropped from the middle."""
     path = find_file(filename)
 
     if path is None:
@@ -114,7 +104,6 @@ def load_image_cover(filename, size, optional=False):
 
 
 def load_image_fit(filename, box, optional=False):
-    """Load a picture and shrink it to fit inside a box WITHOUT stretching it."""
     path = find_file(filename)
 
     if path is None:
@@ -133,7 +122,6 @@ def load_image_fit(filename, box, optional=False):
 
 
 def heart_points(cx, cy, radius, rng=None, steps=48):
-    """Create the outline points of a heart."""
     scale = radius / 16
     wobble = []
 
@@ -165,7 +153,6 @@ def heart_points(cx, cy, radius, rng=None, steps=48):
 
 
 def draw_splatter(surface, color, shine, cx, cy, radius, seed):
-    """Draw a heart-shaped paint splatter."""
     rng = random.Random(seed)
 
     outline = heart_points(cx, cy, radius, rng)
@@ -242,7 +229,6 @@ def draw_splatter(surface, color, shine, cx, cy, radius, seed):
 
 
 def make_gradient(top_color, bottom_color):
-    """Create a smooth background gradient."""
     small = pygame.Surface((1, 32))
 
     for y in range(32):
@@ -259,7 +245,6 @@ def make_gradient(top_color, bottom_color):
 
 
 def make_vignette(color, max_alpha):
-    """Darken the corners of the screen."""
     small = pygame.Surface((32, 24), pygame.SRCALPHA)
 
     for y in range(24):
@@ -288,7 +273,6 @@ ray_layer = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
 
 
 def draw_rays(color, angle):
-    """Draw the rotating sunburst."""
     ray_layer.fill((0, 0, 0, 0))
 
     for i in range(0, WEDGES, 2):
@@ -544,7 +528,6 @@ small_font = make_font(40)
 
 
 def make_title_card(text):
-    """Create a dramatic title with an outline and pink shadow."""
     main = title_font.render(text, True, (255, 255, 255))
     outline = title_font.render(text, True, (15, 0, 5))
     shadow = title_font.render(text, True, (255, 40, 110))
@@ -835,7 +818,6 @@ def draw_player():
 
 
 def draw_item(item):
-    """Draw one falling item (your picture if it has one)."""
     if item["image"] is not None:
         screen.blit(item["image"], item["rect"])
 
@@ -847,7 +829,7 @@ def draw_item(item):
 
 
 def draw_bomb(rect):
-    """The bad item when there is no negative_item.png: a dark bomb with an X."""
+
     cx, cy = rect.center
 
     pygame.draw.line(
@@ -954,8 +936,6 @@ def draw_text_shadow(text, x, y):
 
 
 def draw_select_preview(index, center_x, center_y=400):
-    """Show the character's portrait (paishi.png / kokichi.png).
-    If that file is missing, use the standing picture, then a placeholder."""
     character = CHARACTERS[index]
 
     picture = character["portrait_img"]
@@ -970,14 +950,12 @@ def draw_select_preview(index, center_x, center_y=400):
         screen.blit(picture, rect)
 
     else:
-        # Placeholder portrait: replace it by adding the matching PNG file.
         placeholder = pygame.Rect(
             center_x - 76, center_y - 69, 152, 138
         )
         pygame.draw.rect(screen, (35, 20, 42), placeholder)
         pygame.draw.rect(screen, character["color"], placeholder, 4)
 
-        # Simple stylized bust silhouette.
         pygame.draw.circle(
             screen, character["color"],
             (center_x, center_y - 24), 27
@@ -1004,7 +982,6 @@ def draw_select_preview(index, center_x, center_y=400):
         screen.blit(placeholder_text, text_rect)
 
 
-#Menu
 MENU_BLACK = (18, 12, 24)
 MENU_PINK = (245, 35, 115)
 MENU_WHITE = (250, 245, 250)
